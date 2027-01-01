@@ -76,6 +76,20 @@ claude mcp add --transport http monica http://localhost:3000/mcp \
 Ask the agent to call `me`, then `search_contacts` / `list_contacts` and the
 per-resource tools.
 
+### Contact photos
+
+Image bytes can't practically travel through MCP tool arguments, so photos take a
+side channel: `start_photo_upload` returns a single-use link (10 minutes, bound to
+the user and contact) and the agent sends the file to it:
+
+```sh
+curl -sS -T photo.jpg 'https://<your-host>/upload/<token>'
+```
+
+The server stores it in Monica and, by default, makes it the contact's avatar.
+JPEG, PNG, GIF and WebP up to 10 MB. The agent's sandbox must be allowed to reach
+this server's host (on claude.ai: the code execution network allowlist).
+
 ## Deploy
 
 Single container. Put it behind a TLS-terminating proxy/tunnel that sets

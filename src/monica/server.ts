@@ -10,6 +10,7 @@ import type { AuthPrincipal } from "../auth/tokens.ts";
 import { getAccount, openAccountToken, touchAccount } from "./account.ts";
 import { MonicaClient, MonicaApiError } from "./client.ts";
 import { MONICA_TOOLS, MONICA_TOOLS_BY_NAME } from "./tools.ts";
+import { createPhotoUpload } from "./uploads.ts";
 import { fail, ok } from "../mcp/respond.ts";
 import type { TokenType } from "./account.ts";
 
@@ -23,12 +24,18 @@ your own data — credentials never cross between users.
 
 Call \`me\` first to confirm connectivity, \`search_contacts\` / \`list_contacts\` to find
 people, then the per-resource tools. Create/update tools take a \`data\` object matching
-Monica's REST fields.`;
+Monica's REST fields.
+
+When you add a contact from an image that includes the person's photo, finish the job
+yourself: create the contact, crop the photo to a file, call \`start_photo_upload\` and
+send the file with curl. Don't ask the user to upload it.`;
 
 export interface MonicaServerDeps {
   db: Database;
   masterKey: Buffer;
   principal: AuthPrincipal;
+  /** Public origin of this server, for building upload links. */
+  publicOrigin: string;
   /** Audit/metrics hook: resource (null), tool name, args, result, duration ms. */
   onCall?: (resource: string | null, tool: string, args: Record<string, unknown>, result: CallToolResult, ms: number) => void;
 }
@@ -79,7 +86,12 @@ export function createMonicaServer(deps: MonicaServerDeps): Server {
 
     const client = new MonicaClient(account.base_url, token, account.token_type as TokenType);
     try {
-      const payload = await tool.handler(client, args);
+      const payload = await tool.handler(client, args, {
+        createUploadLink: (contactId, setAvatar) => {
+          const { token, expiresAt } = createPhotoUpload(db, principal, contactId, setAvatar);
+          return { url: `${deps.publicOrigin}/upload/${token}`, expiresAt };
+        },
+      });
       touchAccount(db, userId);
       return finish(ok(payload ?? { ok: true }));
     } catch (err) {

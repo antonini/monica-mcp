@@ -81,6 +81,13 @@ hand-written specials (`search_contacts`, `set_contact_tags`, conversation
 messages, `me`) live in `src/monica/tools.ts`. The REST client and error mapping
 (incl. the 60 req/min rate limit) live in `src/monica/client.ts`.
 
+## Photo uploads
+
+`start_photo_upload` mints a single-use link (`photo_uploads`, only the hash is
+stored); `web/routes/upload.ts` receives the bytes and forwards them. The token in
+the path is the only credential, so the upload must run as the `user_id` stored
+with it. A link is released for retry only if Monica stored nothing.
+
 ## Gotchas
 
 - Env vars are read at boot; `bun --watch` reloads code but not env — restart

@@ -6,6 +6,7 @@ import { createApp } from "./app.tsx";
 import { Metrics } from "./metrics.ts";
 import { sweepExpired } from "./auth/sessions.ts";
 import { pruneAudit } from "./audit.ts";
+import { sweepPhotoUploads } from "./monica/uploads.ts";
 import type { AppRuntime } from "./mcp/runtime.ts";
 import { logger } from "./log.ts";
 
@@ -50,6 +51,7 @@ const runtime: AppRuntime = { masterKey: config.masterKey };
 
 setInterval(() => {
   sweepExpired(db);
+  sweepPhotoUploads(db);
   pruneAudit(db);
 }, 3_600_000);
 sweepExpired(db);
