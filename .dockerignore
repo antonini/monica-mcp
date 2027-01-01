@@ -4,3 +4,5 @@ data
 .git
 *.log
 .DS_Store
+local.mk
+.buildkit

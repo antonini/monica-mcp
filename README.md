@@ -116,6 +116,12 @@ Single container. Put it behind a TLS-terminating proxy/tunnel that sets
 | `MONICA_DEFAULT_BASE_URL` | `https://app.monicahq.com` | Pre-fills the "connect Monica" form |
 | `AUTH_RESET` | `0` | Wipe all passkeys + sessions on boot |
 
+## Publish to a private registry
+
+Create a `local.mk` (gitignored) with `REGISTRY` and, for a private CA, `CA_FILES`,
+then run `make push`. It tests, builds amd64 + arm64, and publishes the next `1.0.N`
+plus `latest`.
+
 ## Development
 
 ```sh

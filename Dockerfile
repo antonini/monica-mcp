@@ -1,5 +1,7 @@
 # ---- build: compile CSS + bundle the server with bun -----------------------
-FROM oven/bun:1.3.14 AS build
+# Runs on the builder's own architecture: the output is plain JS/CSS, and Bun is
+# unreliable under emulation.
+FROM --platform=$BUILDPLATFORM oven/bun:1.3.14 AS build
 WORKDIR /app
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile
@@ -7,6 +9,10 @@ COPY . .
 RUN bunx @tailwindcss/cli -i styles/app.css -o public/app.css --minify \
  && bun build src/server.ts --target=bun --outdir=dist \
  && mkdir -p dist/migrations && cp src/db/migrations/*.sql dist/migrations/
+
+# ---- test: only built on demand (--target test) ------------------------------
+FROM build AS test
+RUN bunx tsc --noEmit && bun test
 
 # ---- runtime: Bun only (Monica is reached over HTTP — no child processes) ----
 FROM oven/bun:1.3.14-slim
