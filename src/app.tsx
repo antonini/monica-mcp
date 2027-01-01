@@ -27,6 +27,7 @@ import { tokensRouter } from "./web/routes/tokens.tsx";
 import { clientsRouter } from "./web/routes/clients.tsx";
 import { activityRouter } from "./web/routes/activity.tsx";
 import { accountRouter } from "./web/routes/account.tsx";
+import { uploadRouter } from "./web/routes/upload.ts";
 import { StatusLanding, statusRouter, snapshot } from "./web/routes/status.tsx";
 import { PrivacyPage } from "./web/routes/privacy.tsx";
 import { HelpPage } from "./web/routes/help.tsx";
@@ -103,6 +104,7 @@ export function createApp(deps: AppDeps) {
       db,
       masterKey: runtime.masterKey,
       principal,
+      publicOrigin: c.var.publicOrigin,
       onCall: (resource, tool, args, result, ms) => {
         recordMcpCall(
           db,
@@ -123,6 +125,10 @@ export function createApp(deps: AppDeps) {
     transport.onclose = unregister;
     return transport.handleRequest(c);
   });
+
+  // --- Photo uploads (the single-use token in the path is the credential) ---
+  app.use("/upload/*", rateLimit("upload", 30));
+  app.route("/upload", uploadRouter(db, runtime, metrics));
 
   // --- Management UI (session + CSRF) ---
   app.use("/app/*", requireSession(db, { redirect: true }), sameOriginCsrf);

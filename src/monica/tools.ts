@@ -1,4 +1,11 @@
 import type { MonicaClient } from "./client.ts";
+import { MAX_PHOTO_BYTES, setAvatar } from "./uploads.ts";
+
+/** Per-request services for tools that need more than the REST client. */
+export interface ToolContext {
+  /** Mint a single-use upload link bound to the calling user. */
+  createUploadLink: (contactId: number, setAvatar: boolean) => { url: string; expiresAt: number };
+}
 
 /** A native Monica tool: MCP advertisement + a handler that calls the REST API. */
 export interface MonicaTool {
@@ -6,7 +13,7 @@ export interface MonicaTool {
   description: string;
   inputSchema: Record<string, unknown>;
   readOnly?: boolean;
-  handler: (client: MonicaClient, args: Record<string, any>) => Promise<unknown>;
+  handler: (client: MonicaClient, args: Record<string, any>, ctx: ToolContext) => Promise<unknown>;
 }
 
 type Op = "list" | "get" | "create" | "update" | "delete";
@@ -331,6 +338,43 @@ const SPECIAL_TOOLS: MonicaTool[] = [
       required: ["conversation_id", "data"],
     },
     handler: (client, args) => client.request("POST", `/conversations/${args.conversation_id}/messages`, { body: args.data }),
+  },
+  {
+    name: "start_photo_upload",
+    description:
+      "Add a photo to a contact (and make it their avatar) from an image file you have in a shell or code sandbox. Returns a single-use upload_url, valid for 10 minutes; send the file's raw bytes to it yourself with `curl -sS -T <file> '<upload_url>'`. Never paste or base64-encode image data into tool arguments. A success response has ok: true and the photo_id. " +
+      `Accepts JPEG, PNG, GIF or WebP up to ${MAX_PHOTO_BYTES / 1024 / 1024} MB.`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        contact_id: { type: "integer", description: "The contact the photo belongs to." },
+        set_as_avatar: { type: "boolean", description: "Also make it the contact's avatar (default true)." },
+      },
+      required: ["contact_id"],
+    },
+    handler: async (client, args, ctx) => {
+      if (!Number.isSafeInteger(args.contact_id) || args.contact_id < 1) throw new Error("contact_id must be a positive integer.");
+      await client.request("GET", `/contacts/${args.contact_id}`); // fail now, not at upload time
+      const { url, expiresAt } = ctx.createUploadLink(args.contact_id, args.set_as_avatar !== false);
+      return {
+        upload_url: url,
+        expires_at: new Date(expiresAt * 1000).toISOString(),
+        command: `curl -sS -T <file> '${url}'`,
+      };
+    },
+  },
+  {
+    name: "set_contact_avatar",
+    description: "Make a photo already stored in Monica (see list_photos) the contact's avatar.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        contact_id: { type: "integer", description: "The contact id." },
+        photo_id: { type: "integer", description: "The photo id." },
+      },
+      required: ["contact_id", "photo_id"],
+    },
+    handler: (client, args) => setAvatar(client, args.contact_id, args.photo_id),
   },
 ];
 

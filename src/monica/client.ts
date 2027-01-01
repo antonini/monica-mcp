@@ -12,6 +12,7 @@ export class MonicaApiError extends Error {
 
 export interface RequestOptions {
   query?: Record<string, unknown>;
+  /** Sent as JSON, or as multipart/form-data when it is a FormData. */
   body?: unknown;
 }
 
@@ -46,10 +47,14 @@ export class MonicaClient {
       if (v !== undefined && v !== null && v !== "") url.searchParams.set(k, String(v));
     }
     const headers: Record<string, string> = { Accept: "application/json", ...this.authHeaders() };
-    let payload: string | undefined;
+    let payload: string | FormData | undefined;
     if (opts.body !== undefined && method !== "GET" && method !== "DELETE") {
-      headers["Content-Type"] = "application/json";
-      payload = JSON.stringify(opts.body);
+      if (opts.body instanceof FormData) {
+        payload = opts.body; // fetch sets the Content-Type, including the boundary
+      } else {
+        headers["Content-Type"] = "application/json";
+        payload = JSON.stringify(opts.body);
+      }
     }
 
     let res: Response;

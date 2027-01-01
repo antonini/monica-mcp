@@ -5,3 +5,7 @@ data/
 public/app.css
 *.log
 .DS_Store
+
+# local image publishing (see Makefile)
+local.mk
+.buildkit/
